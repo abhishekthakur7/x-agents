@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/abhishekthakur7/x-agents/starter-kit/schemas/handoff-map.schema.json",
+  "title": "Agent Stage Handoff Map",
+  "description": "Structured 11-field handoff artifact replacing silent context compaction across multi-stage SWE runs (Planning -> Spec -> Implementation -> Verification) or bot-to-bot handoffs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_id",
+    "status",
+    "blast_radius_zone",
+    "original_goal",
+    "hard_constraints_and_invariants",
+    "skill_paths",
+    "decisions_made",
+    "changes_applied",
+    "verification_evidence",
+    "errors_and_failed_attempts",
+    "things_not_to_repeat",
+    "session_map",
+    "exact_next_step"
+  ],
+  "properties": {
+    "handoff_id": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "Unique identifier tying this handoff to a ticket and stage (e.g., linear-ENG-412-stage-impl)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "in_progress",
+        "awaiting_human_gate",
+        "ready_for_review",
+        "escalated",
+        "completed"
+      ],
+      "description": "Lifecycle state of the handoff."
+    },
+    "blast_radius_zone": {
+      "type": "string",
+      "enum": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "description": "Repository blast-radius zone from .ci/risk-tiers.yaml."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when this handoff artifact was written."
+    },
+    "ci_fix_rounds_used": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "Number of automated CI fix rounds consumed (hard cap: 2)."
+    },
+    "original_goal": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Immutable verbatim user/ticket goal. NEVER paraphrase or summarize across handoffs."
+    },
+    "hard_constraints_and_invariants": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "description": "Non-negotiable architectural, security, scope, or compatibility rules."
+    },
+    "skill_paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Exact repository paths to SKILL.md files required by the receiving stage/bot."
+    },
+    "decisions_made": {
+      "type": "array",
+      "description": "Explicit engineering decisions with rationale and rejected alternatives.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision",
+          "rationale",
+          "alternatives_rejected"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "alternatives_rejected": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "changes_applied": {
+      "type": "array",
+      "description": "Concrete file changes committed or staged so far.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "summary",
+          "commit_sha"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "commit_sha": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "verification_evidence": {
+      "type": "array",
+      "description": "Executed deterministic checks with exit codes and artifact/log pointers.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "exit_code",
+          "artifact_path"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "artifact_path": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "errors_and_failed_attempts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Exact errors encountered so the next agent does not repeat them blindly."
+    },
+    "things_not_to_repeat": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Dead ends, invalid hypotheses, or banned legacy paths explicitly ruled out."
+    },
+    "session_map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "append_only_log",
+        "key_line_ranges"
+      ],
+      "description": "Pointer map into the append-only session log (a map beats a summary).",
+      "properties": {
+        "append_only_log": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_line_ranges": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "research_memo_path": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "exact_next_step": {
+      "type": "string",
+      "minLength": 5,
+      "description": "Single concrete, unambiguous action for the receiving stage, bot, or human."
+    }
+  }
+}

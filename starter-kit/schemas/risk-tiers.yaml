@@ -1,0 +1,156 @@
+# Risk-Tiered Oversight & Merge Matrix (Deterministic Policy-as-Code)
+# Grounded in Research Docs 02, 04 (Section 3.2), and 05 (Section 3).
+version: 1
+
+global_defaults:
+  max_ci_fix_rounds: 2
+  max_pr_turns: 50
+  max_wall_clock_minutes: 20
+  cost_cap_usd:
+    soft: 15
+    hard: 25
+  read_only_existing_tests_on_bugfix: true
+  require_co_authored_by_trailer: true
+  require_validated_handoff_on_escalation: true
+
+tiers:
+  tier_0_auto_merge:
+    zone: green
+    description: "Docs, snapshots, typo fixes, flaky-test quarantine, mechanical patch bumps, isolated unit tests."
+    max_loc: 150
+    allowed_paths:
+      - "docs/**"
+      - "**/*.md"
+      - "tests/unit/isolated/**"
+      - "snapshots/**"
+    forbidden_paths:
+      - "src/auth/**"
+      - "src/billing/**"
+      - "src/payments/**"
+      - "migrations/**"
+      - ".github/workflows/**"
+      - ".ci/**"
+      - "CODEOWNERS"
+    required_gates:
+      - pre_push_lint
+      - tier_1_fast_ci_under_120s
+      - path_allowlist_check
+      - secret_and_security_scan
+      - monotonic_ratchet_check
+      - read_only_existing_tests_check
+    human_approval:
+      required_approvals: 0
+      independent_reviewer_required: false
+      merge_strategy: "github_merge_queue_auto_merge"
+    rollout:
+      strategy: "standard_deploy"
+      auto_revert_on_post_merge_ci_failure: true
+
+  tier_1_fast_track:
+    zone: green
+    description: "Isolated low-complexity bugs (complexity 1-3), non-critical UI tweaks, internal scripts."
+    max_loc: 300
+    allowed_paths:
+      - "packages/isolated/**"
+      - "scripts/internal/**"
+      - "apps/web/components/non-critical/**"
+    forbidden_paths:
+      - "src/auth/**"
+      - "src/billing/**"
+      - "src/payments/**"
+      - "migrations/**"
+      - ".github/workflows/**"
+      - ".ci/**"
+      - "CODEOWNERS"
+    required_gates:
+      - tier_1_fast_ci_under_120s
+      - selective_integration_tests
+      - diff_scoped_mutation_check
+      - blind_cross_model_review
+      - prompt_diff_judge_veto
+      - monotonic_ratchet_check
+    human_approval:
+      required_approvals: 1
+      conditional_zero_human_auto_merge:
+        enabled: false
+        unlock_requires:
+          repo_14d_revert_rate_below: 0.01
+          canary_auto_rollback_live: true
+      review_sla_hours: 2
+      independent_reviewer_required: true
+    rollout:
+      strategy: "canary_5_25_100"
+      automated_slo_rollback: true
+
+  tier_2_standard_prod:
+    zone: yellow
+    description: "Core business logic, shared libs/types, public APIs, cross-service features, brownfield mixed-era modules."
+    max_loc: 300
+    allowed_paths:
+      - "src/domain/**"
+      - "src/orders/**"
+      - "packages/shared/**"
+      - "api/**"
+    forbidden_paths:
+      - "src/auth/**"
+      - "src/billing/**"
+      - "src/payments/**"
+      - "migrations/**"
+      - ".github/workflows/**"
+      - ".ci/**"
+      - "CODEOWNERS"
+    required_gates:
+      - plan_before_code_30_line_spec
+      - two_lane_archaeology_memo
+      - characterization_tests_human_promoted_if_untested
+      - two_tier_ci_full
+      - ephemeral_preview_runtime_check
+      - blind_cross_model_review
+      - five_signal_merge_risk_score
+      - diff_scoped_mutation_check
+      - monotonic_ratchet_check
+    human_approval:
+      required_approvals: 1
+      independent_reviewer_required: true
+      reviewer_must_not_be_prompting_human: true
+      codeowners_required: true
+    rollout:
+      strategy: "controlled_canary"
+      automated_slo_rollback: true
+      post_deploy_error_log_check: true
+
+  tier_3_high_risk_regulated:
+    zone: red
+    description: "Auth/IAM, billing/payments, crypto, DB schema migrations, CI workflows, CODEOWNERS, harness/sandbox configs."
+    max_loc: 250
+    matched_paths:
+      - "src/auth/**"
+      - "src/billing/**"
+      - "src/payments/**"
+      - "migrations/**"
+      - ".github/workflows/**"
+      - ".ci/**"
+      - "CODEOWNERS"
+      - "**/.eslintrc*"
+      - "**/tsconfig*.json"
+      - "**/pyproject.toml"
+    required_gates:
+      - program_design_human_approved_before_code
+      - squawk_postgres_zero_downtime_lint_if_migration
+      - expand_contract_migration_check_if_migration
+      - formal_or_pbt_invariant_check
+      - security_scan
+      - comment_stripped_cross_model_security_review
+      - monotonic_ratchet_check
+    human_approval:
+      required_approvals: 2
+      required_roles:
+        - "domain_staff_engineer"
+        - "security_or_dba"
+      independent_reviewer_required: true
+      draft_pr_only: true
+      auto_merge_allowed: false
+    rollout:
+      strategy: "expand_contract_and_staged_canary"
+      explicit_human_promotion: true
+      automated_slo_rollback: true

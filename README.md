@@ -18,3 +18,12 @@ Practitioner-grounded research and operational blueprints for building fast, rel
 
 5. **[05 — Brownfield Agent-Based Development](research/05-brownfield-agent-development.md)**
    Dedicated deep dive on legacy/brownfield codebases (5–15+ years old) where greenfield playbooks and "dark factory" setups break down. Synthesized from 665 X posts, 66 quote tweets, 6 full X Articles, and 29 primary engineering write-ups & empirical papers (ETH Zurich SRI Lab, `arXiv:2608.28972`, Google Cloud SpannerCG, Shopify, Stripe, Spotify, Uber, Airbnb, ThoughtWorks/Martin Fowler, HumanLayer, Addy Osmani). Covers pattern contagion & monotonic ratchets, the 70/30 layered automation rule, the brownfield complexity cliff, characterization-test human promotion, two-lane exploration/editing, and 4 ready-to-drop brownfield agent contracts.
+
+## Starter Kit (`starter-kit/`)
+
+Ready-to-drop implementation of the converged contracts, schemas, CI guardrails, and maintenance routines from all five research documents—usable in both greenfield and brownfield repositories. See **[starter-kit/README.md](starter-kit/README.md)** for the 5-minute adoption guide.
+
+- **`starter-kit/contracts/`** — Lean root `AGENTS.template.md` (<120 lines), `codebase-map.template.md`, Brownfield Scope-Lock & Chesterton's Fence contract, Characterization-Test + Human-Promotion workflow, and Single-Writer / Multi-Bot Fleet contract.
+- **`starter-kit/schemas/`** — Draft 2020-12 JSON Schema + validated example for the **11-field Handoff Map** (replacing silent context compaction) and machine-readable Tier 0–3 `risk-tiers.yaml`.
+- **`starter-kit/ci/`** — Drop-in GitHub Actions `agent-guardrails.yml` (config/test tamper-proofing, `.mcp.json` ban in skills, monotonic ratchet & handoff validation), runnable `scripts/ratchet-check.sh`, `scripts/validate-handoff.py`, `scripts/chesterton-fence-check.sh`, `ratchet-baseline.example.json`, and `CODEOWNERS.template`.
+- **`starter-kit/routines/`** — 4-hour/weekly/quarterly memory & skill pruning protocol, daily garbage-collection & doc-gardening agent spec, and anti-vanity `kpi-scorecard.yaml`.

@@ -1,0 +1,123 @@
+name: Agent Guardrails
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  tamper-proofing:
+    name: Config & Test Tamper-Proofing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect agent-authored PR and enforce immutable guardrails
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_ACTOR: ${{ github.event.pull_request.user.login }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "Changed files:"
+          echo "$CHANGED_FILES"
+
+          IS_AGENT_PR=0
+          if [[ "$PR_BRANCH" == agent/* ]] || [[ "$PR_ACTOR" == *"[bot]"* ]] || [[ "$PR_LABELS" == *"agent-authored"* ]]; then
+            IS_AGENT_PR=1
+          elif git log "$BASE_SHA..$HEAD_SHA" --format="%B" | grep -qi "Co-Authored-By:.*\(claude\|codex\|grok\|bot\|agent\)"; then
+            IS_AGENT_PR=1
+          fi
+
+          if [[ "$IS_AGENT_PR" -eq 0 ]]; then
+            echo "Human-authored PR detected; skipping agent tamper-proofing block."
+            exit 0
+          fi
+
+          PROTECTED_REGEX='^(\.github/workflows/|\.ci/|CODEOWNERS$|\.github/CODEOWNERS$|\.eslintrc|eslint\.config\.|tsconfig.*\.json$|pyproject\.toml$|ruff\.toml$|\.ruff\.toml$|scripts/ratchet-check\.sh$)'
+          GUARDRAIL_HITS=$(echo "$CHANGED_FILES" | grep -E "$PROTECTED_REGEX" || true)
+
+          if [[ -n "$GUARDRAIL_HITS" ]] && [[ "$PR_LABELS" != *"human-approved-guardrail-change"* ]]; then
+            echo "::error::Agent PR modified protected guardrail/config files without 'human-approved-guardrail-change' label:"
+            echo "$GUARDRAIL_HITS"
+            exit 1
+          fi
+
+          # Block modifying/deleting existing tests on agent PRs unless explicitly labeled
+          MODIFIED_OR_DELETED_TESTS=$(git diff --name-status "$BASE_SHA" "$HEAD_SHA" \
+            | awk '$1 ~ /^[MD]/ {print $2}' \
+            | grep -E '(\.test\.|\.spec\.|__tests__/|tests/.*\.py$)' || true)
+
+          if [[ -n "$MODIFIED_OR_DELETED_TESTS" ]] && [[ "$PR_LABELS" != *"human-approved-test-change"* ]]; then
+            echo "::error::Agent PR modified or deleted existing test files without 'human-approved-test-change' label:"
+            echo "$MODIFIED_OR_DELETED_TESTS"
+            exit 1
+          fi
+
+          echo "Tamper-proofing checks passed."
+
+  ban-mcp-json-in-skills:
+    name: Ban .mcp.json Inside Skills & Plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fail if any .mcp.json exists in skills/ or plugins/
+        run: |
+          set -euo pipefail
+          FOUND=$(find . -type f -name ".mcp.json" \( -path "./skills/*" -o -path "./plugins/*" \) 2>/dev/null || true)
+          if [[ -n "$FOUND" ]]; then
+            echo "::error::.mcp.json files are banned inside skills/ and plugins/ (move deterministic flows to CLI/gateway scripts):"
+            echo "$FOUND"
+            exit 1
+          fi
+          echo "No .mcp.json files found in skills/ or plugins/."
+
+  monotonic-ratchet:
+    name: Monotonic Ratchet Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run monotonic ratchet check
+        run: |
+          set -euo pipefail
+          if [[ -f ".ci/ratchet-baseline.json" ]]; then
+            chmod +x scripts/ratchet-check.sh
+            ./scripts/ratchet-check.sh --baseline .ci/ratchet-baseline.json --root .
+          else
+            echo "No .ci/ratchet-baseline.json found yet; copy starter-kit/ci/ratchet-baseline.example.json to enable."
+          fi
+
+  validate-handoff-maps:
+    name: Validate Handoff Map Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate changed handoffs/*.json files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          HANDOFF_FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" | grep -E '^handoffs/.*\.json$' || true)
+          if [[ -z "$HANDOFF_FILES" ]]; then
+            echo "No handoffs/*.json files changed in this PR."
+            exit 0
+          fi
+          SCHEMA=".ci/handoff-map.schema.json"
+          [[ -f "$SCHEMA" ]] || SCHEMA="starter-kit/schemas/handoff-map.schema.json"
+          for file in $HANDOFF_FILES; do
+            python3 scripts/validate-handoff.py "$file" "$SCHEMA"
+          done

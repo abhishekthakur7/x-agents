@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "description": "Committed monotonic ratchet baseline. Counts may ONLY stay equal or shrink; any increase fails CI.",
+  "exclude_dirs": [
+    ".git",
+    "node_modules",
+    "dist",
+    "build",
+    "coverage",
+    ".venv",
+    "venv",
+    ".ci",
+    "scripts"
+  ],
+  "rules": {
+    "deprecated_legacy_repo_import": {
+      "description": "Ban new imports of deprecated legacy_repo (use payment_repository instead)",
+      "pattern": "legacy_repo",
+      "file_extensions": [
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx",
+        ".py"
+      ],
+      "max_count": 0
+    },
+    "ts_ignore_suppression": {
+      "description": "Monotonic ratchet on @ts-ignore / @ts-nocheck suppressions",
+      "pattern": "@ts-(ignore|nocheck)",
+      "file_extensions": [
+        ".ts",
+        ".tsx"
+      ],
+      "max_count": 0
+    },
+    "eslint_disable_suppression": {
+      "description": "Monotonic ratchet on eslint-disable bypass comments",
+      "pattern": "eslint-disable",
+      "file_extensions": [
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx"
+      ],
+      "max_count": 0
+    },
+    "python_type_ignore": {
+      "description": "Monotonic ratchet on Python # type: ignore suppressions",
+      "pattern": "#\\s*type:\\s*ignore",
+      "file_extensions": [
+        ".py"
+      ],
+      "max_count": 0
+    },
+    "skipped_or_known_failure_tests": {
+      "description": "Shopify rule: known_failure / skipped tests must shrink as they are fixed",
+      "pattern": "\\b(it|test|describe)\\.skip\\s*\\(|@pytest\\.mark\\.skip|known_failure",
+      "file_extensions": [
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx",
+        ".py"
+      ],
+      "max_count": 0
+    }
+  }
+}

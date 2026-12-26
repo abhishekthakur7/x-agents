@@ -1,0 +1,101 @@
+# Anti-Vanity Enterprise Agent KPI Scorecard
+# Grounded in Research Docs 01, 02, 04 (Section 3.5), and 05 (Section 6.2).
+# Review weekly; alert on sustained regressions over rolling 14-day windows.
+version: 1
+
+vanity_metrics_to_ban:
+  - name: "lines_of_code_written"
+    why_banned: "Rewards bloat and copy-paste duplication (+81% duplication in GitClear study)."
+  - name: "prs_opened_count"
+    why_banned: "Measures review-queue spam rather than merged, surviving engineering value."
+  - name: "self_reported_tests_passed_pct"
+    why_banned: "29.6% of test-passing patches diverge from developer fixes; 100% line coverage can kill 0% of mutants."
+  - name: "raw_org_token_spend"
+    why_banned: "Meaningless without normalizing by surviving PRs and prompt cache hit rate."
+  - name: "developer_self_reported_speedup"
+    why_banned: "METR RCT showed a 40-point gap between perceived speedup and actual task time."
+
+metrics:
+  - id: surviving_merged_prs_14d
+    name: "14-Day Surviving Merged PRs & Resolved Issues"
+    category: throughput
+    replaces: "lines_of_code_written / prs_opened_count"
+    target: "steady_upward_without_review_queue_growth"
+    unit: "count_per_week"
+    breakdown_by: ["zone", "risk_tier", "bot_id"]
+
+  - id: revert_and_rework_rate_14d
+    name: "Agent PR 14-Day Revert & Rework Rate"
+    category: reliability
+    replaces: "self_reported_tests_passed_pct"
+    target_max: 0.02
+    tier_1_auto_merge_unlock_max: 0.01
+    unit: "ratio"
+    alert_above: 0.03
+
+  - id: diff_scoped_mutation_kill_rate
+    name: "Diff-Scoped Mutation Kill Rate"
+    category: verification_quality
+    replaces: "raw_line_coverage_pct"
+    target_min: 0.75
+    stretch_target_min: 0.80
+    unit: "ratio"
+    alert_below: 0.65
+
+  - id: median_time_to_merge_and_review_minutes
+    name: "Median Time-to-Merge & Human Review Minutes per Merged PR"
+    category: human_bottleneck
+    replaces: "total_prs_reviewed_per_engineer"
+    target:
+      time_to_merge_trend: "flat_or_declining"
+      human_review_share_on_tier_2_3_min: 0.80
+    unit: "minutes"
+
+  - id: independent_multi_human_review_rate
+    name: "Independent Multi-Human Review Rate (Tier 2-3)"
+    category: governance
+    replaces: "developer_self_reported_speedup"
+    target_min: 1.00
+    unit: "ratio"
+    description: "Percentage of Tier 2-3 agent PRs approved by a CODEOWNER other than the human who prompted the bot."
+
+  - id: prompt_cache_hit_rate
+    name: "Prompt Prefix Cache Hit Rate"
+    category: finops
+    replaces: "raw_org_token_spend"
+    target_min: 0.92
+    alert_below: 0.85
+    unit: "ratio"
+
+  - id: ci_waste_and_rounds_per_pr
+    name: "Average CI Fix Rounds per PR & Wasted CI Compute %"
+    category: finops
+    replaces: "total_ci_runs"
+    target:
+      avg_ci_rounds_max: 1.3
+      hard_cap_rounds: 2
+      first_pass_ci_green_min: 0.75
+    unit: "rounds_and_ratio"
+
+  - id: cost_per_surviving_pr_usd
+    name: "Total Cost per Surviving Merged PR (LLM + CI Compute)"
+    category: finops
+    replaces: "raw_org_token_spend"
+    target_trend: "declining_quarter_over_quarter"
+    unit: "usd"
+
+  - id: codebase_duplication_and_ratchet_trend
+    name: "5+ Line Duplication Rate & Monotonic Ratchet Trend"
+    category: architectural_health
+    replaces: "commit_count"
+    target:
+      duplication_trend: "flat_or_declining"
+      ratchet_baseline_increases: 0
+    unit: "ratio_and_count"
+
+  - id: defect_escape_rate
+    name: "Production Defect Escape Rate (Agent vs. Human Baseline)"
+    category: reliability
+    replaces: "bug_tickets_closed"
+    target: "at_or_below_human_baseline"
+    unit: "incidents_per_100_merged_prs"

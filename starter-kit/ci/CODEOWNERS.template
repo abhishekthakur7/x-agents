@@ -1,0 +1,27 @@
+# CODEOWNERS — Independent Human Oversight for Yellow & Red Blast-Radius Zones
+# Grounded in Research Docs 04 (Section 3.2) and 05 (Section 3).
+# Replace @org/* teams with your actual GitHub teams.
+# Enable "Require review from Code Owners" and "Dismiss stale pull request approvals" in branch protection.
+
+# --- RED ZONE (Tier 3: 2 approvals — Domain Staff Engineer + Security/DBA; Draft PR only) ---
+/src/auth/                 @org/security-eng @org/core-staff
+/src/billing/              @org/payments-staff @org/security-eng
+/src/payments/             @org/payments-staff @org/security-eng
+/migrations/               @org/dba-reviewers @org/core-staff
+
+# --- GUARDRAILS & HARNESS CONFIGS (Red Zone — prevents agent rule-loosening) ---
+/.github/workflows/        @org/platform-eng @org/security-eng
+/.github/CODEOWNERS        @org/platform-eng @org/security-eng
+/CODEOWNERS                @org/platform-eng @org/security-eng
+/.ci/                      @org/platform-eng
+/scripts/ratchet-check.sh  @org/platform-eng
+/.eslintrc*                @org/platform-eng
+/eslint.config.*           @org/platform-eng
+/tsconfig*.json            @org/platform-eng
+/pyproject.toml            @org/platform-eng
+
+# --- YELLOW ZONE (Tier 2: 1 independent CODEOWNER, must NOT be the prompting human) ---
+/src/domain/               @org/domain-owners
+/src/orders/               @org/orders-core
+/packages/shared/          @org/core-staff
+/api/                      @org/api-owners

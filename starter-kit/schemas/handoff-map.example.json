@@ -1,0 +1,68 @@
+{
+  "handoff_id": "linear-ENG-412-stage-impl",
+  "status": "ready_for_review",
+  "blast_radius_zone": "yellow",
+  "created_at": "2026-12-26T15:30:00Z",
+  "ci_fix_rounds_used": 1,
+  "original_goal": "Make POST /v2/orders idempotent on Idempotency-Key header retries within 24h without altering legacy v1 mobile clients.",
+  "hard_constraints_and_invariants": [
+    "Do NOT modify src/v1/** (live mobile clients <3.4)",
+    "Keep PR diff <= 300 LOC and strictly scoped to src/orders/**",
+    "Use canonical repository pattern from src/payments/repo/payment_repository.ts",
+    "Zero modifications to existing test assertions or linter configs"
+  ],
+  "skill_paths": [
+    "skills/brownfield-scope-lock/SKILL.md",
+    "skills/characterization-tests/SKILL.md"
+  ],
+  "decisions_made": [
+    {
+      "decision": "Persist idempotency records in orders_idempotency_keys via UNIQUE(merchant_id, idempotency_key) inside the same DB transaction.",
+      "rationale": "Prevents race-condition double inserts under concurrent retries without requiring distributed Redis locks.",
+      "alternatives_rejected": [
+        "In-memory LRU cache (lost across restarts and pods)",
+        "Redis SETNX only (diverges if DB commit fails after cache write)"
+      ]
+    }
+  ],
+  "changes_applied": [
+    {
+      "file": "src/orders/handlers/create_order.ts",
+      "summary": "Extract Idempotency-Key header and delegate deduplication to OrderRepository.createIdempotent",
+      "commit_sha": "a1b2c3d"
+    },
+    {
+      "file": "src/orders/__tests__/create_order.characterization.test.ts",
+      "summary": "Promoted 14 human-approved characterization cases plus concurrent retry spec",
+      "commit_sha": "e4f5a6b"
+    }
+  ],
+  "verification_evidence": [
+    {
+      "command": "pnpm --filter orders test -- create_order",
+      "exit_code": 0,
+      "artifact_path": "logs/ENG-412-vitest.txt"
+    },
+    {
+      "command": "./scripts/ratchet-check.sh --baseline .ci/ratchet-baseline.json",
+      "exit_code": 0,
+      "artifact_path": "logs/ENG-412-ratchet.txt"
+    }
+  ],
+  "errors_and_failed_attempts": [
+    "Round 1 CI failed on @typescript-eslint/no-floating-promises in create_order.ts:L84 (fixed in e4f5a6b)."
+  ],
+  "things_not_to_repeat": [
+    "Do NOT import src/payments/legacy_repo.py or src/shared/old_http_client.ts (banned by ratchet).",
+    "Do NOT run root `pnpm test` (4,200 tests across 30 packages; use package-scoped filter)."
+  ],
+  "session_map": {
+    "append_only_log": "logs/ENG-412.jsonl",
+    "key_line_ranges": [
+      "L14-L48",
+      "L92-L135"
+    ],
+    "research_memo_path": "docs/research/ENG-412-map.md"
+  },
+  "exact_next_step": "Run blind cross-model review against commit e4f5a6b and assign 1 independent CODEOWNER from @orders-core."
+}
