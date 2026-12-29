@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/abhishekthakur7/x-agents/starter-kit/schemas/dispatch-envelope.schema.json",
+  "title": "Structural Ref-Only Coordinator Dispatch Envelope",
+  "description": "Blocks orchestrator instruction drift by replacing free-text subagent prompts with immutable user-message slices and type-validated references.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dispatch_id",
+    "mode",
+    "blast_radius_zone",
+    "source_messages",
+    "refs",
+    "worker_checksum_required",
+    "direct_followup_to_user"
+  ],
+  "properties": {
+    "dispatch_id": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "Unique dispatch identifier (e.g., disp-ENG-412-01)."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["user_message", "automated_wake"],
+      "description": "user_message forbids free-text notes; automated_wake allows a bounded wake_note only when no user message exists."
+    },
+    "blast_radius_zone": {
+      "type": "string",
+      "enum": ["green", "yellow", "red"],
+      "description": "Blast-radius zone from .ci/risk-tiers.yaml."
+    },
+    "source_messages": {
+      "type": "array",
+      "description": "Immutable references to verbatim user messages or read-only brief files.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message_id"],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:/-]+$"
+          },
+          "paragraph_slices": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 1,
+            "description": "Optional zero-based paragraph indices selecting relevant parts of the verbatim user message."
+          },
+          "readonly_brief_path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._/-]+$",
+            "description": "Path to a brief file read-only to the coordinator so workers open verbatim user intent directly."
+          }
+        }
+      }
+    },
+    "refs": {
+      "type": "array",
+      "description": "Type-validated pointers (PR links, diff ranges, filepaths, skills, issues, commits). No free-text instructions.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "value"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["pr_url", "diff_range", "filepath", "skill_path", "issue_url", "commit_sha"]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "wake_note": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Allowed ONLY when mode is automated_wake and source_messages is empty (max 80 words)."
+    },
+    "worker_checksum_required": {
+      "type": "boolean",
+      "description": "When true, the worker must restate the goal in one line citing the exact source_messages slice before editing code."
+    },
+    "direct_followup_to_user": {
+      "type": "boolean",
+      "description": "When true, clarifying questions route directly to the user rather than being rewritten by the coordinator."
+    }
+  }
+}

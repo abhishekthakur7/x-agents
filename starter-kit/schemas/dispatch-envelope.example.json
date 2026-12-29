@@ -1,0 +1,28 @@
+{
+  "dispatch_id": "disp-ENG-412-01",
+  "mode": "user_message",
+  "blast_radius_zone": "yellow",
+  "source_messages": [
+    {
+      "message_id": "msg_20261229_01",
+      "paragraph_slices": [0, 1],
+      "readonly_brief_path": "handoffs/briefs/msg_20261229_01.md"
+    }
+  ],
+  "refs": [
+    {
+      "kind": "skill_path",
+      "value": "skills/brownfield-edit/SKILL.md"
+    },
+    {
+      "kind": "pr_url",
+      "value": "https://github.com/org/repo/pull/842"
+    },
+    {
+      "kind": "diff_range",
+      "value": "main..agent/eng-412"
+    }
+  ],
+  "worker_checksum_required": true,
+  "direct_followup_to_user": true
+}

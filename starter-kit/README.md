@@ -30,7 +30,8 @@ Before turning on autonomous loops, map your codebase into three zones in [`sche
 | File | Copy To | Purpose |
 | --- | --- | --- |
 | [`schemas/handoff-map.schema.json`](schemas/handoff-map.schema.json) + [`ci/scripts/validate-handoff.py`](ci/scripts/validate-handoff.py) | `.ci/handoff-map.schema.json` + `scripts/validate-handoff.py` | Replaces silent context compaction with a validated 11-field JSON Handoff Map |
-| [`contracts/coordinator-and-fleet-contract.md`](contracts/coordinator-and-fleet-contract.md) | Coordinator/orchestrator skill | Single-writer + deterministic Blueprints, verbatim intent dispatch, 2-CI-round cap, prompt-cache hygiene |
+| [`schemas/dispatch-envelope.schema.json`](schemas/dispatch-envelope.schema.json) + [`ci/scripts/validate-dispatch.py`](ci/scripts/validate-dispatch.py) | `.ci/dispatch-envelope.schema.json` + `scripts/validate-dispatch.py` | Structural ref-only dispatch envelope blocking coordinator instruction drift (immutable user-message slices + regex-validated refs) |
+| [`contracts/coordinator-and-fleet-contract.md`](contracts/coordinator-and-fleet-contract.md) | Coordinator/orchestrator skill | Single-writer + deterministic Blueprints, structural Mode A / deep-intent Mode B dispatch, 2-CI-round cap, prompt-cache hygiene |
 | [`contracts/codebase-map.template.md`](contracts/codebase-map.template.md) | `docs/codebase-map.md` | Documents what static reading gets wrong: misnomer dirs, deprecated graveyard, invisible DI/DB indirection *(brownfield)* |
 | [`contracts/brownfield-scope-lock.md`](contracts/brownfield-scope-lock.md) + [`ci/scripts/chesterton-fence-check.sh`](ci/scripts/chesterton-fence-check.sh) | Yellow/Red-zone agent skill + `scripts/chesterton-fence-check.sh` | Prevents legacy flaw contagion, boy-scout diff sprawl, and blind deletion of incident workarounds *(brownfield)* |
 | [`contracts/characterization-test-workflow.md`](contracts/characterization-test-workflow.md) | Yellow-zone testing skill | Captures current legacy behavior ("Is") and forces human promotion to specs ("Ought") *(brownfield)* |
@@ -40,6 +41,7 @@ Before turning on autonomous loops, map your codebase into three zones in [`sche
 | --- | --- | --- |
 | [`routines/memory-and-skill-pruning.md`](routines/memory-and-skill-pruning.md) | Scheduled 4h / weekly / quarterly bot routine | Purges skill-overlapping memory, runs quarterly blinded ablation audits, converts blocked PRs into regression evals |
 | [`routines/daily-garbage-collection.md`](routines/daily-garbage-collection.md) | Daily background cleanup agent | Bounded, deterministic PRs fighting 6–12 month duplication/slop compounding and stale docs |
+| [`routines/regression-to-ci-checks.md`](routines/regression-to-ci-checks.md) | Pre-edit brownfield / monthly routine | Mines historical fix commits into structural type/lint/AST checks with a hard anti-overfitting gate (no repo-specific identifiers) |
 | [`routines/kpi-scorecard.yaml`](routines/kpi-scorecard.yaml) | Weekly engineering dashboard / CI telemetry | Tracks surviving PRs, 14-day revert rate, diff-scoped mutation kill rate, and prompt-cache hit rate (kills vanity metrics) |
 
 ---
@@ -47,7 +49,7 @@ Before turning on autonomous loops, map your codebase into three zones in [`sche
 ## Greenfield vs. Brownfield Quick Matrix
 
 - **Greenfield repo:** Start with `AGENTS.template.md`, `agent-guardrails.yml`, `CODEOWNERS.template`, `risk-tiers.yaml`, `handoff-map.schema.json`, `coordinator-and-fleet-contract.md`, and `daily-garbage-collection.md` (preventing greenfield → brownfield decay in 3–6 months).
-- **Brownfield repo (5–15+ yrs old):** Add `ratchet-check.sh` + `.ci/ratchet-baseline.json`, `codebase-map.template.md`, `brownfield-scope-lock.md`, `chesterton-fence-check.sh`, and `characterization-test-workflow.md` on Day 1 before letting bots open autonomous PRs.
+- **Brownfield repo (5–15+ yrs old):** Add `ratchet-check.sh` + `.ci/ratchet-baseline.json`, `codebase-map.template.md`, `brownfield-scope-lock.md`, `chesterton-fence-check.sh`, `characterization-test-workflow.md`, and `routines/regression-to-ci-checks.md` on Day 1 before letting bots open autonomous PRs.
 
 ---
 
@@ -58,6 +60,10 @@ Before turning on autonomous loops, map your codebase into three zones in [`sche
 python3 starter-kit/ci/scripts/validate-handoff.py \
   starter-kit/schemas/handoff-map.example.json \
   starter-kit/schemas/handoff-map.schema.json
+
+# Validate the example Ref-Only Dispatch Envelope
+python3 starter-kit/ci/scripts/validate-dispatch.py \
+  starter-kit/schemas/dispatch-envelope.example.json
 
 # Run the monotonic ratchet check against a baseline
 starter-kit/ci/scripts/ratchet-check.sh \

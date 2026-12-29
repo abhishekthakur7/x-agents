@@ -42,7 +42,7 @@ jobs:
             exit 0
           fi
 
-          PROTECTED_REGEX='^(\.github/workflows/|\.ci/|CODEOWNERS$|\.github/CODEOWNERS$|\.eslintrc|eslint\.config\.|tsconfig.*\.json$|pyproject\.toml$|ruff\.toml$|\.ruff\.toml$|scripts/ratchet-check\.sh$)'
+          PROTECTED_REGEX='^(\.github/workflows/|\.ci/|CODEOWNERS$|\.github/CODEOWNERS$|\.eslintrc|eslint\.config\.|tsconfig.*\.json$|pyproject\.toml$|ruff\.toml$|\.ruff\.toml$|scripts/ratchet-check\.sh$|scripts/validate-handoff\.py$|scripts/validate-dispatch\.py$)'
           GUARDRAIL_HITS=$(echo "$CHANGED_FILES" | grep -E "$PROTECTED_REGEX" || true)
 
           if [[ -n "$GUARDRAIL_HITS" ]] && [[ "$PR_LABELS" != *"human-approved-guardrail-change"* ]]; then
@@ -120,4 +120,29 @@ jobs:
           [[ -f "$SCHEMA" ]] || SCHEMA="starter-kit/schemas/handoff-map.schema.json"
           for file in $HANDOFF_FILES; do
             python3 scripts/validate-handoff.py "$file" "$SCHEMA"
+          done
+
+  validate-dispatch-envelopes:
+    name: Validate Dispatch Envelope Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate changed dispatch envelope JSON files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          DISPATCH_FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" | grep -E '^(dispatches|handoffs/dispatches)/.*\.json$' || true)
+          if [[ -z "$DISPATCH_FILES" ]]; then
+            echo "No dispatch envelope JSON files changed in this PR."
+            exit 0
+          fi
+          VALIDATOR="scripts/validate-dispatch.py"
+          [[ -f "$VALIDATOR" ]] || VALIDATOR="starter-kit/ci/scripts/validate-dispatch.py"
+          for file in $DISPATCH_FILES; do
+            python3 "$VALIDATOR" "$file"
           done

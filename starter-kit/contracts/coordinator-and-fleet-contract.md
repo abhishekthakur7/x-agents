@@ -24,12 +24,26 @@ Spawn additional bots or subagents **only** at these boundaries:
 
 ---
 
-## 3. Anti-Embellishment Dispatch Contract (Coordinator -> Worker)
-Coordinators **never write code** and **never summarize away user constraints**. Every dispatch MUST pass:
-1. **Immutable `original_goal`:** Verbatim user/ticket intent (never paraphrased across stages).
-2. **Exact `skill_paths`:** Explicit paths to required `SKILL.md` files (prevents coordinator memory from overriding workspace skills).
-3. **Explicit `blast_radius_zone` & `hard_constraints_and_invariants`:** Non-negotiable file allowlist, zone color (Green/Yellow/Red), and forbidden paths.
-4. **Validated Handoff Artifact:** Write/update `handoffs/<ticket-id>.json` conforming to `.ci/handoff-map.schema.json` + append-only event log `logs/<ticket-id>.jsonl`. **Disable auto-compaction** on multi-stage SWE lanes.
+## 3. Structural Anti-Embellishment Dispatch Contract (Coordinator -> Worker)
+Coordinators **never write code** and **never summarize away user constraints**. Practitioner reports across Neon (`@NotRyanB`, `@DanbIsDanb`) and Opus (`@RossKovt`, `@jacob_dietle`) show prose anti-embellishment rules in `AGENTS.md` decay after 5–10 turns, and periodic reminder hooks fail once a single bad delegation poisons context. Even a 100-word free-text `note` field leaks prescriptive, misinformed instructions to workers.
+
+Choose your enforcement mode by orchestrator design:
+
+### Mode A: Fast Non-Investigating Coordinator (Recommended for Orca / High-Volume Fleets)
+When your coordinator responds quickly and delegates investigation to workers, **do not trust prose rules**. Enforce structurally at the dispatch tool boundary:
+1. **Block raw spawn/message CLI calls:** Require every delegation to pass `scripts/validate-dispatch.py` against `schemas/dispatch-envelope.schema.json`.
+2. **No free-text note field when a user message exists:** Pass immutable `source_messages` (`message_id`, optional `paragraph_slices`, or a `readonly_brief_path` the coordinator cannot edit) so workers read verbatim user intent directly.
+3. **Type-validated `refs` only:** Restrict pointers to validated `pr_url`, `diff_range`, `filepath`, `skill_path`, `issue_url`, or `commit_sha` entries (ban file-path instructions inside free text).
+4. **Worker Handshake Checksum (`worker_checksum_required: true`):** Before editing code, the worker must restate the goal in one line citing the exact `source_messages` slice; if ambiguous, halt and ask the user directly (`direct_followup_to_user: true`) so the coordinator cannot rewrite clarifying answers.
+5. **Automated Wakes Exception:** Only when `mode == "automated_wake"` (no user message exists) allow a bounded `wake_note` (<=80 words).
+
+### Mode B: Deep-Intent Coordinator (Trade-Off Option per `@TndrewAing` / `@XQian_XQian`)
+If you converse 1:1 with the coordinator so *it* owns intent interpretation (rather than acting as a fill-in-the-blank router):
+- Run at maximum reasoning effort (`xhigh`), strip contradictory prose from `AGENTS.md`, compact early (<=400k), and re-inject the delegation skill automatically after every compaction.
+- Accept that this trades away fast low-token routing; if bad delegations still occur, switch to Mode A.
+
+### Stage Handoff Artifact (Required in Both Modes)
+- Write/update `handoffs/<ticket-id>.json` conforming to `.ci/handoff-map.schema.json` + append-only event log `logs/<ticket-id>.jsonl`. **Disable auto-compaction** on multi-stage SWE lanes.
 
 ---
 
